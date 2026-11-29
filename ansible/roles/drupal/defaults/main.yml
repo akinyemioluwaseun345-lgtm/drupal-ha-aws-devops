@@ -1,7 +1,8 @@
 ---
 # Exact Drupal core release to install (pinned for repeatable builds).
 # Check https://www.drupal.org/project/drupal for the current supported release.
-drupal_version: "11.4.13"
+# 11.4.14 (was 11.4.13): security release; kept equal to DRUPAL_VERSION in docker/.env.example.
+drupal_version: "11.4.14"
 drush_version: "^13"
 drupal_install_profile: standard
 drupal_site_name: "Drupal HA Demo"
