@@ -1,0 +1,65 @@
+groups:
+  - name: drupal-ha-local
+    rules:
+      - alert: ContainerUnavailable
+        expr: absent(up{job="cadvisor"})
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Container metrics exporter is unavailable"
+          description: "Prometheus cannot scrape cAdvisor, so container availability cannot be confirmed."
+
+      - alert: DrupalHealthCheckFailing
+        expr: max_over_time(probe_success{job="blackbox-http"}[2m]) == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Drupal or load-balancer HTTP probe is failing"
+          description: "An HTTP target configured in the blackbox probe job has no successful sample."
+
+      - alert: HighContainerCPU
+        expr: (sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=""}[5m])) / count by (container_label_com_docker_compose_service) (container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=""})) > 0.80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High container CPU usage"
+          description: "A Compose service is above 80% CPU average for 5 minutes."
+
+      - alert: HighContainerMemory
+        expr: max by (container_label_com_docker_compose_service) (container_memory_usage_bytes{container_label_com_docker_compose_service!=""}) > 512 * 1024 * 1024
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High container memory usage"
+          description: "A Compose service is using more than 512 MiB."
+
+      - alert: MariaDBUnavailable
+        expr: mysql_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MariaDB exporter cannot connect"
+          description: "The mysqld exporter reports mysql_up=0."
+
+      - alert: MariaDBHighConnections
+        expr: mysql_global_status_threads_connected > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MariaDB has high connection usage"
+          description: "MariaDB threads_connected is above 80."
+
+      - alert: RedisUnavailable
+        expr: redis_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis exporter cannot connect"
+          description: "The Redis exporter reports redis_up=0."

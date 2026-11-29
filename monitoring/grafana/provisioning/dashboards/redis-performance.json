@@ -1,0 +1,39 @@
+{
+  "id": null,
+  "uid": "redis-performance",
+  "title": "Redis Performance",
+  "tags": ["redis", "cache"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Redis up",
+      "gridPos": {"h": 7, "w": 8, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "redis_up", "refId": "A"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Connected clients",
+      "gridPos": {"h": 7, "w": 8, "x": 8, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "redis_connected_clients", "legendFormat": "clients", "refId": "A"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Commands per second",
+      "gridPos": {"h": 7, "w": 8, "x": 16, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "rate(redis_commands_processed_total[5m])", "legendFormat": "commands/s", "refId": "A"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory used",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "redis_memory_used_bytes", "legendFormat": "used", "refId": "A"}]
+    }
+  ]
+}

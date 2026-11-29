@@ -1,0 +1,29 @@
+{
+  "id": null,
+  "uid": "container-resources",
+  "title": "Container CPU and Memory",
+  "tags": ["containers", "cpu", "memory"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Container CPU core usage",
+      "gridPos": {"h": 10, "w": 12, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"expr": "sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=\"\"}[5m]))", "legendFormat": "{{container_label_com_docker_compose_service}}", "refId": "A"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Container working-set memory",
+      "gridPos": {"h": 10, "w": 12, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"expr": "container_memory_usage_bytes{container_label_com_docker_compose_service!=\"\"}", "legendFormat": "{{container_label_com_docker_compose_service}}", "refId": "A"}
+      ]
+    }
+  ]
+}

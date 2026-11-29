@@ -1,0 +1,39 @@
+{
+  "id": null,
+  "uid": "database-performance",
+  "title": "MariaDB Performance",
+  "tags": ["database", "mariadb"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "MariaDB up",
+      "gridPos": {"h": 7, "w": 8, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mysql_up", "refId": "A"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Connected threads",
+      "gridPos": {"h": 7, "w": 8, "x": 8, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mysql_global_status_threads_connected", "legendFormat": "connected", "refId": "A"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Queries per second",
+      "gridPos": {"h": 7, "w": 8, "x": 16, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "rate(mysql_global_status_queries[5m])", "legendFormat": "queries/s", "refId": "A"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Threads running",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mysql_global_status_threads_running", "legendFormat": "running", "refId": "A"}]
+    }
+  ]
+}

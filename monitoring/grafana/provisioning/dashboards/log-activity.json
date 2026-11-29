@@ -1,0 +1,30 @@
+{
+  "id": null,
+  "uid": "log-activity",
+  "title": "Docker Log Activity",
+  "tags": ["logs", "loki"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Log lines over time",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 0},
+      "datasource": {"type": "loki", "uid": "loki"},
+      "targets": [
+        {"expr": "sum by (compose_service) (count_over_time({compose_service=~\".+\"}[1m]))", "legendFormat": "{{compose_service}}", "refId": "A"}
+      ]
+    },
+    {
+      "type": "logs",
+      "title": "Recent application and infrastructure logs",
+      "gridPos": {"h": 16, "w": 24, "x": 0, "y": 8},
+      "datasource": {"type": "loki", "uid": "loki"},
+      "targets": [
+        {"expr": "{compose_service=~\"drupal1|drupal2|nginx|db|redis\"}", "refId": "A"}
+      ],
+      "options": {"showTime": true, "showLabels": true, "wrapLogMessage": true, "dedupStrategy": "none", "enableLogDetails": true}
+    }
+  ]
+}

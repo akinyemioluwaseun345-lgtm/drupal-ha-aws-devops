@@ -1,0 +1,12 @@
+apiVersion: 1
+
+providers:
+  - name: Drupal HA monitoring
+    orgId: 1
+    folder: Drupal HA
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards

@@ -1,0 +1,201 @@
+# UNAPPLIED DELIVERABLE
+# These definitions describe CloudWatch alarms. They do not create or activate alarms.
+# Replace placeholders from Terraform outputs and resource names before deployment.
+
+aws_region: us-east-1
+
+ec2:
+  - alarm_name: drupal-ha-dev-ec2-high-cpu
+    description: "Average EC2 CPU utilization for each application instance"
+    namespace: AWS/EC2
+    metric_name: CPUUtilization
+    statistic: Average
+    period_seconds: 300
+    evaluation_periods: 3
+    datapoints_to_alarm: 3
+    comparison_operator: GreaterThanThreshold
+    threshold: 80
+    dimensions:
+      InstanceId: "<INSTANCE_ID_FROM_ASG>"
+
+  - alarm_name: drupal-ha-dev-ec2-status-check-failed
+    description: "EC2 instance status check failure"
+    namespace: AWS/EC2
+    metric_name: StatusCheckFailed
+    statistic: Maximum
+    period_seconds: 60
+    evaluation_periods: 2
+    datapoints_to_alarm: 2
+    comparison_operator: GreaterThanThreshold
+    threshold: 0
+    dimensions:
+      InstanceId: "<INSTANCE_ID_FROM_ASG>"
+
+  - alarm_name: drupal-ha-dev-ec2-status-check-failed-system
+    description: "AWS EC2 system status check failure"
+    namespace: AWS/EC2
+    metric_name: StatusCheckFailed_System
+    statistic: Maximum
+    period_seconds: 60
+    evaluation_periods: 2
+    datapoints_to_alarm: 2
+    comparison_operator: GreaterThanThreshold
+    threshold: 0
+    dimensions:
+      InstanceId: "<INSTANCE_ID_FROM_ASG>"
+
+application_load_balancer:
+  - alarm_name: drupal-ha-dev-alb-unhealthy-targets
+    description: "At least one ALB target is unhealthy"
+    namespace: AWS/ApplicationELB
+    metric_name: UnHealthyHostCount
+    statistic: Maximum
+    period_seconds: 60
+    evaluation_periods: 3
+    datapoints_to_alarm: 3
+    comparison_operator: GreaterThanThreshold
+    threshold: 0
+    dimensions:
+      LoadBalancer: "<LOAD_BALANCER_FULL_NAME>"
+      TargetGroup: "<TARGET_GROUP_FULL_NAME>"
+
+  - alarm_name: drupal-ha-dev-alb-http-5xx
+    description: "ALB-generated HTTP 5xx responses"
+    namespace: AWS/ApplicationELB
+    metric_name: HTTPCode_ELB_5XX_Count
+    statistic: Sum
+    period_seconds: 300
+    evaluation_periods: 2
+    datapoints_to_alarm: 2
+    comparison_operator: GreaterThanThreshold
+    threshold: 10
+    dimensions:
+      LoadBalancer: "<LOAD_BALANCER_FULL_NAME>"
+
+  - alarm_name: drupal-ha-dev-alb-target-response-time
+    description: "High Application Load Balancer target response time"
+    namespace: AWS/ApplicationELB
+    metric_name: TargetResponseTime
+    statistic: p95
+    period_seconds: 300
+    evaluation_periods: 3
+    datapoints_to_alarm: 3
+    comparison_operator: GreaterThanThreshold
+    threshold: 2
+    dimensions:
+      LoadBalancer: "<LOAD_BALANCER_FULL_NAME>"
+      TargetGroup: "<TARGET_GROUP_FULL_NAME>"
+
+rds:
+  - alarm_name: drupal-ha-dev-rds-high-cpu
+    namespace: AWS/RDS
+    metric_name: CPUUtilization
+    statistic: Average
+    period_seconds: 300
+    evaluation_periods: 3
+    datapoints_to_alarm: 3
+    comparison_operator: GreaterThanThreshold
+    threshold: 80
+    dimensions:
+      DBInstanceIdentifier: "<RDS_IDENTIFIER drupal-ha-dev-mysql>"
+
+  - alarm_name: drupal-ha-dev-rds-high-connections
+    namespace: AWS/RDS
+    metric_name: DatabaseConnections
+    statistic: Maximum
+    period_seconds: 300
+    evaluation_periods: 3
+    datapoints_to_alarm: 3
+    comparison_operator: GreaterThanThreshold
+    threshold: 80
+    dimensions:
+      DBInstanceIdentifier: "<RDS_IDENTIFIER drupal-ha-dev-mysql>"
+
+  - alarm_name: drupal-ha-dev-rds-low-free-storage
+    namespace: AWS/RDS
+    metric_name: FreeStorageSpace
+    statistic: Minimum
+    period_seconds: 300
+    evaluation_periods: 3
+    datapoints_to_alarm: 3
+    comparison_operator: LessThanThreshold
+    threshold: 2147483648
+    dimensions:
+      DBInstanceIdentifier: "<RDS_IDENTIFIER drupal-ha-dev-mysql>"
+
+  - alarm_name: drupal-ha-dev-rds-high-read-latency
+    namespace: AWS/RDS
+    metric_name: ReadLatency
+    statistic: Average
+    period_seconds: 300
+    evaluation_periods: 3
+    datapoints_to_alarm: 3
+    comparison_operator: GreaterThanThreshold
+    threshold: 0.020
+    dimensions:
+      DBInstanceIdentifier: "<RDS_IDENTIFIER drupal-ha-dev-mysql>"
+
+  - alarm_name: drupal-ha-dev-rds-high-write-latency
+    namespace: AWS/RDS
+    metric_name: WriteLatency
+    statistic: Average
+    period_seconds: 300
+    evaluation_periods: 3
+    datapoints_to_alarm: 3
+    comparison_operator: GreaterThanThreshold
+    threshold: 0.020
+    dimensions:
+      DBInstanceIdentifier: "<RDS_IDENTIFIER drupal-ha-dev-mysql>"
+
+efs:
+  - alarm_name: drupal-ha-dev-efs-low-burst-credit
+    condition: "Only applicable to Bursting Throughput mode"
+    namespace: AWS/EFS
+    metric_name: BurstCreditBalance
+    statistic: Minimum
+    period_seconds: 300
+    evaluation_periods: 3
+    datapoints_to_alarm: 3
+    comparison_operator: LessThanThreshold
+    threshold: 536870912000
+    dimensions:
+      FileSystemId: "<EFS_FILE_SYSTEM_ID>"
+
+  - alarm_name: drupal-ha-dev-efs-high-percent-io-limit
+    namespace: AWS/EFS
+    metric_name: PercentIOLimit
+    statistic: Maximum
+    period_seconds: 300
+    evaluation_periods: 3
+    datapoints_to_alarm: 3
+    comparison_operator: GreaterThanThreshold
+    threshold: 80
+    dimensions:
+      FileSystemId: "<EFS_FILE_SYSTEM_ID>"
+
+  - alarm_name: drupal-ha-dev-efs-storage-used
+    description: "EFS bytes of storage used"
+    namespace: AWS/EFS
+    metric_name: StorageBytes
+    statistic: Maximum
+    period_seconds: 300
+    evaluation_periods: 1
+    datapoints_to_alarm: 1
+    comparison_operator: GreaterThanThreshold
+    threshold: 107374182400
+    dimensions:
+      FileSystemId: "<EFS_FILE_SYSTEM_ID>"
+      StorageClass: Total
+
+  - alarm_name: drupal-ha-dev-efs-client-connections
+    description: "Many EFS client connections"
+    namespace: AWS/EFS
+    metric_name: ClientConnections
+    statistic: Maximum
+    period_seconds: 300
+    evaluation_periods: 3
+    datapoints_to_alarm: 3
+    comparison_operator: GreaterThanThreshold
+    threshold: 100
+    dimensions:
+      FileSystemId: "<EFS_FILE_SYSTEM_ID>"
