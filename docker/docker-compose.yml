@@ -1,49 +1,152 @@
-services:
-  drupal:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: drupal-ha-app
-    ports:
-      - "8080:80"
-    environment:
-      DRUPAL_DB_HOST: db
-      DRUPAL_DB_PORT: "3306"
-      DRUPAL_DB_NAME: drupal
-      DRUPAL_DB_USER: drupal
-      DRUPAL_DB_PASSWORD: drupal_local_dev_password
-      DRUPAL_HASH_SALT: "local-dev-hash-salt-change-in-production-9f8e7d6c5b4a"
-    volumes:
-      - drupal_files:/opt/drupal/web/sites/default/files
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    restart: unless-stopped
+# Local development and demonstration environment for the Drupal project.
+#
+# This is NOT the AWS deployment. It only imitates the shape of the AWS design on one machine:
+#   Nginx            ~ Application Load Balancer     (not an ALB)
+#   drupal1/drupal2  ~ the Auto Scaling Group's two Drupal servers
+#   db (MariaDB)     ~ the managed database          (not Amazon RDS, no Multi-AZ failover)
+#   drupal_files     ~ the shared EFS file system    (a local Docker volume, not Amazon EFS)
+#
+# Usage (from this docker/ directory):  cp .env.example .env  ->  edit .env  ->  docker compose up -d --build
 
+name: drupal-ha-local
+
+# ---- Shared definitions (YAML anchors) --------------------------------------------------------
+x-drupal-env: &drupal-env
+  DB_HOST: db
+  DB_PORT: "3306"
+  DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
+  DB_USER: ${DB_USER:?Set DB_USER in .env}
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  DRUPAL_HASH_SALT: ${DRUPAL_HASH_SALT:?Set DRUPAL_HASH_SALT in .env}
+  DRUPAL_TRUSTED_HOSTS: ${DRUPAL_TRUSTED_HOSTS:-}
+
+x-drupal-app: &drupal-app
+  # All three Drupal services build the SAME image (identical build settings and tag).
+  build:
+    context: .
+    dockerfile: Dockerfile
+    args:
+      DRUPAL_VERSION: ${DRUPAL_VERSION:-11.4.14}
+  image: drupal-ha-local:${DRUPAL_VERSION:-11.4.14}
+  volumes:
+    # Shared uploaded files: the same volume is mounted in both web containers (EFS stand-in).
+    - drupal_files:/var/www/drupal/web/sites/default/files
+    # Private files and configuration sync directory, also shared.
+    - drupal_private:/var/www/private
+
+x-drupal-healthcheck: &drupal-healthcheck
+  test: ["CMD", "curl", "-fsS", "http://localhost/healthz"]
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 20s
+
+# ---- Services ---------------------------------------------------------------------------------
+services:
   db:
-    image: mariadb:10.11
-    container_name: drupal-ha-db
+    image: mariadb:11.4
+    restart: unless-stopped
     environment:
-      MYSQL_DATABASE: drupal
-      MYSQL_USER: drupal
-      MYSQL_PASSWORD: drupal_local_dev_password
-      MYSQL_ROOT_PASSWORD: root_local_dev_password
+      MARIADB_DATABASE: ${DB_NAME:?Set DB_NAME in .env}
+      MARIADB_USER: ${DB_USER:?Set DB_USER in .env}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
     volumes:
-      - drupal_db_data:/var/lib/mysql
+      - db_data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
       timeout: 5s
-      retries: 5
-    restart: unless-stopped
+      retries: 10
+      start_period: 30s
+    # No "ports:" on purpose: only the other containers can reach the database.
 
   redis:
     image: redis:7-alpine
-    container_name: drupal-ha-redis
     restart: unless-stopped
+    # Cache only: no persistence, bounded memory. Not published to the host.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # One-shot job: installs Drupal into the empty database once, enables Redis, then exits.
+  drupal-init:
+    <<: *drupal-app
+    user: www-data
+    restart: "no"
+    command: ["/usr/local/bin/drupal-init"]
+    environment:
+      <<: *drupal-env
+      DRUPAL_SITE_NAME: ${DRUPAL_SITE_NAME:-Drupal HA Local}
+      DRUPAL_ADMIN_USER: ${DRUPAL_ADMIN_USER:?Set DRUPAL_ADMIN_USER in .env}
+      DRUPAL_ADMIN_PASSWORD: ${DRUPAL_ADMIN_PASSWORD:?Set DRUPAL_ADMIN_PASSWORD in .env}
+      DRUPAL_ADMIN_EMAIL: ${DRUPAL_ADMIN_EMAIL:?Set DRUPAL_ADMIN_EMAIL in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # The two identical Drupal web containers (no container_name, so Compose names them itself).
+  drupal1:
+    <<: *drupal-app
+    restart: unless-stopped
+    environment:
+      <<: *drupal-env
+      NODE_NAME: drupal1
+    healthcheck: *drupal-healthcheck
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      drupal-init:
+        condition: service_completed_successfully
+
+  drupal2:
+    <<: *drupal-app
+    restart: unless-stopped
+    environment:
+      <<: *drupal-env
+      NODE_NAME: drupal2
+    healthcheck: *drupal-healthcheck
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      drupal-init:
+        condition: service_completed_successfully
+
+  nginx:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    ports:
+      # Bound to 127.0.0.1 only. Change the host port with HTTP_PORT in .env.
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      drupal1:
+        condition: service_healthy
+      drupal2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/nginx-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
-  drupal_files:
-  drupal_db_data:
+  db_data:         # MariaDB data (persists across restarts)
+  drupal_files:    # uploaded files shared by both web containers (EFS stand-in)
+  drupal_private:  # private files + config sync directory shared by both web containers

@@ -1,58 +1,73 @@
-FROM php:8.3-apache-bookworm
+# syntax=docker/dockerfile:1
+#
+# Drupal application image (PHP 8.3 + Apache), used by BOTH Drupal containers.
+# LOCAL DEVELOPMENT / DEMONSTRATION ONLY.
+#
+# Paths intentionally match the Ansible project:
+#   Composer project : /var/www/drupal          (ansible: drupal_root)
+#   Apache docroot   : /var/www/drupal/web      (ansible: drupal_docroot)
+#   Health check     : /var/www/health/healthz.php, served at /healthz
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    git \
-    unzip \
-    libfreetype6-dev \
-    libjpeg62-turbo-dev \
-    libpng-dev \
-    libwebp-dev \
-    libicu-dev \
-    libzip-dev \
-    libonig-dev \
-    default-mysql-client \
+FROM php:8.3-apache
+
+ARG DRUPAL_VERSION=11.4.14
+ARG DRUSH_VERSION=^13
+
+ENV COMPOSER_ALLOW_SUPERUSER=1 \
+    COMPOSER_MEMORY_LIMIT=-1 \
+    COMPOSER_HOME=/tmp/composer
+
+# System libraries + the PHP extensions Drupal needs.
+#   gd, pdo_mysql, opcache, zip, intl : installed here
+#   mbstring, dom, xml, curl, fileinfo, ctype, tokenizer... : already built into the official image
+#   redis (phpredis)                  : used by the Drupal Redis module
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        git unzip curl \
+        libfreetype6-dev libjpeg62-turbo-dev libpng-dev libwebp-dev libzip-dev libicu-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install -j$(nproc) \
-        gd \
-        intl \
-        mbstring \
-        opcache \
-        pdo_mysql \
-        zip \
+    && docker-php-ext-install -j"$(nproc)" gd pdo_mysql opcache zip intl \
     && pecl install redis \
     && docker-php-ext-enable redis \
-    && rm -rf /var/lib/apt/lists/*
+    && a2enmod rewrite headers \
+    && rm -rf /var/lib/apt/lists/* /tmp/pear
 
-RUN a2enmod rewrite headers expires \
-    && echo "ServerTokens Prod" >> /etc/apache2/conf-available/security.conf \
-    && echo "ServerSignature Off" >> /etc/apache2/conf-available/security.conf
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
-RUN { \
-    echo 'memory_limit = 256M'; \
-    echo 'upload_max_filesize = 64M'; \
-    echo 'post_max_size = 64M'; \
-    echo 'opcache.memory_consumption = 128'; \
-    echo 'opcache.interned_strings_buffer = 8'; \
-    echo 'opcache.max_accelerated_files = 4000'; \
-    echo 'opcache.revalidate_freq = 60'; \
-} > /usr/local/etc/php/conf.d/drupal-recommended.ini
+# Drupal "recommended-project" structure, pinned to an exact core release.
+# Drush is required by the init script; drupal/redis provides the Redis cache backend.
+WORKDIR /var/www/drupal
+RUN composer create-project "drupal/recommended-project:${DRUPAL_VERSION}" . \
+        --no-interaction --no-dev \
+    && composer require "drush/drush:${DRUSH_VERSION}" drupal/redis \
+        --no-interaction --update-no-dev --optimize-autoloader \
+    && composer clear-cache
 
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+# PHP and Apache configuration
+COPY php/90-drupal.ini /usr/local/etc/php/conf.d/90-drupal.ini
+COPY apache/000-default.conf /etc/apache2/sites-available/000-default.conf
+COPY apache/drupal-local.conf /etc/apache2/conf-available/drupal-local.conf
+RUN a2enconf drupal-local
 
-WORKDIR /opt/drupal
-RUN composer create-project drupal/recommended-project:^11.4 . --no-interaction --no-progress \
-    && composer require drush/drush:^13.0 --no-interaction --no-progress \
-    && ln -s /opt/drupal/vendor/bin/drush /usr/local/bin/drush
+# Health check endpoint (outside the Drupal docroot, like the Ansible setup)
+COPY drupal/healthz.php /var/www/health/healthz.php
 
-ENV APACHE_DOCUMENT_ROOT=/opt/drupal/web
-RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
-    && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+# Drupal settings: contains no secrets, reads everything from environment variables.
+COPY drupal/settings.php /var/www/drupal/web/sites/default/settings.php
 
-COPY healthz.php /opt/drupal/web/healthz.php
+# One-shot installer helper (run by the drupal-init service, never by the web containers)
+COPY scripts/drupal-init.sh /usr/local/bin/drupal-init
+COPY scripts/db-has-drupal.php /usr/local/bin/db-has-drupal.php
 
-RUN mkdir -p /opt/drupal/web/sites/default/files \
-    && chown -R www-data:www-data /opt/drupal/web/sites/default
+# Writable locations. The compose file mounts shared volumes over files/ and /var/www/private;
+# a new empty volume inherits this ownership.
+RUN chmod 0755 /usr/local/bin/drupal-init \
+    && mkdir -p /var/www/drupal/web/sites/default/files \
+                /var/www/private/files \
+                /var/www/private/config/sync \
+    && chown -R www-data:www-data /var/www/drupal/web/sites/default/files /var/www/private \
+    && chown www-data:www-data /var/www/drupal/web/sites/default/settings.php \
+    && chmod 0444 /var/www/drupal/web/sites/default/settings.php
 
 EXPOSE 80
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -fs http://localhost/healthz.php || exit 1
+CMD ["apache2-foreground"]
