@@ -20,7 +20,11 @@ groups:
           description: "An HTTP target configured in the blackbox probe job has no successful sample."
 
       - alert: HighContainerCPU
-        expr: (sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=""}[5m])) / count by (container_label_com_docker_compose_service) (container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=""})) > 0.80
+        expr: >-
+          (sum by (container_label_com_docker_compose_service)
+          (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=""}[5m]))
+          / count by (container_label_com_docker_compose_service)
+          (container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=""})) > 0.80
         for: 5m
         labels:
           severity: warning
@@ -29,7 +33,10 @@ groups:
           description: "A Compose service is above 80% CPU average for 5 minutes."
 
       - alert: HighContainerMemory
-        expr: max by (container_label_com_docker_compose_service) (container_memory_usage_bytes{container_label_com_docker_compose_service!=""}) > 512 * 1024 * 1024
+        expr: >-
+          max by (container_label_com_docker_compose_service)
+          (container_memory_usage_bytes{container_label_com_docker_compose_service!=""})
+          > 512 * 1024 * 1024
         for: 5m
         labels:
           severity: warning

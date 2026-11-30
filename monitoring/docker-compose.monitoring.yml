@@ -31,7 +31,9 @@ services:
     restart: unless-stopped
     environment:
       MYSQLD_EXPORTER_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in docker/.env}
-      DATA_SOURCE_NAME: "${DB_USER:?Set DB_USER in docker/.env}:${DB_PASSWORD:?Set DB_PASSWORD in docker/.env}@(${DB_HOST:-db}:3306)/${DB_NAME:?Set DB_NAME in docker/.env}"
+      DATA_SOURCE_NAME: "${DB_USER:?Set DB_USER in docker/.env}:\
+        ${DB_PASSWORD:?Set DB_PASSWORD in docker/.env}@(${DB_HOST:-db}:3306)/\
+        ${DB_NAME:?Set DB_NAME in docker/.env}"
     networks:
       - drupal
 

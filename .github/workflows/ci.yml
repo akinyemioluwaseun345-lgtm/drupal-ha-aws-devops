@@ -109,6 +109,7 @@ jobs:
 
       - name: Validate YAML (yamllint)
         run: yamllint -c .yamllint .
+        working-directory: .
 
       - name: Lint playbooks and roles (ansible-lint)
         run: ansible-lint
@@ -194,7 +195,19 @@ jobs:
           php -v | head -n 1
 
           echo "== PHP extensions Drupal needs"
-          php -r '$bad = 0; foreach (["gd","pdo_mysql","Zend OPcache","zip","intl","redis","mbstring","dom","xml","curl","fileinfo"] as $e) { if (!extension_loaded($e)) { fwrite(STDERR, "missing extension: $e\n"); $bad = 1; } } exit($bad);'
+          php -r '
+          $bad = 0;
+          foreach ([
+            "gd", "pdo_mysql", "Zend OPcache", "zip", "intl", "redis",
+            "mbstring", "dom", "xml", "curl", "fileinfo",
+          ] as $extension) {
+            if (!extension_loaded($extension)) {
+              fwrite(STDERR, "missing extension: $extension\n");
+              $bad = 1;
+            }
+          }
+          exit($bad);
+          '
 
           echo "== Drupal core version"
           actual="$(composer show drupal/core --working-dir=/var/www/drupal | awk '/^versions/ {print $NF}')"
@@ -224,11 +237,22 @@ jobs:
 
           echo "== settings.php receives the database settings from the environment"
           DB_HOST=db DB_NAME=dbname DB_USER=dbuser DB_PASSWORD=dbpass DRUPAL_HASH_SALT=salt \
-          php -r '$app_root = "/var/www/drupal/web"; $settings = []; $databases = [];
-            include "/var/www/drupal/web/sites/default/settings.php";
-            $d = $databases["default"]["default"] ?? [];
-            if (($d["host"] ?? "") !== "db" || ($d["database"] ?? "") !== "dbname" || ($d["username"] ?? "") !== "dbuser" || ($d["password"] ?? "") !== "dbpass" || ($settings["hash_salt"] ?? "") !== "salt") { fwrite(STDERR, "settings.php did not use the environment variables\n"); exit(1); }
-            echo "database settings and hash salt come from the environment\n";'
+          php -r '
+          $app_root = "/var/www/drupal/web";
+          $settings = [];
+          $databases = [];
+          include "/var/www/drupal/web/sites/default/settings.php";
+          $database = $databases["default"]["default"] ?? [];
+          if (($database["host"] ?? "") !== "db"
+              || ($database["database"] ?? "") !== "dbname"
+              || ($database["username"] ?? "") !== "dbuser"
+              || ($database["password"] ?? "") !== "dbpass"
+              || ($settings["hash_salt"] ?? "") !== "salt") {
+            fwrite(STDERR, "settings.php did not use the environment variables\n");
+            exit(1);
+          }
+          echo "database settings and hash salt come from the environment\n";
+          '
           if php -r '$app_root = "/var/www/drupal/web"; include "/var/www/drupal/web/sites/default/settings.php";' 2>/dev/null; then
             echo "settings.php should refuse to load without its environment variables"; exit 1
           fi
@@ -279,7 +303,9 @@ jobs:
           fi
           if [ "${#files[@]}" -eq 0 ]; then
             echo "found=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Kubernetes::No Kubernetes manifests found in k8s/, so there is nothing to validate yet. This is not a failure."
+            notice="::notice title=Kubernetes::No Kubernetes manifests found in k8s/, so there is nothing to validate yet."
+            notice+=" This is not a failure."
+            echo "${notice}"
           else
             printf '%s\n' "${files[@]}" > "${RUNNER_TEMP}/k8s-files.txt"
             echo "found=true" >> "$GITHUB_OUTPUT"

@@ -58,13 +58,13 @@ services:
       - --collation-server=utf8mb4_general_ci
     volumes:
       - db_data:/var/lib/mysql
+    # No "ports:" on purpose: only the other containers can reach the database.
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 30s
-    # No "ports:" on purpose: only the other containers can reach the database.
 
   redis:
     image: redis:7-alpine
