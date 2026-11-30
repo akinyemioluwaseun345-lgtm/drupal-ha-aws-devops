@@ -4,7 +4,7 @@
 # connects to AWS or to any server. It uses no secrets and no AWS credentials.
 name: CI
 
-on:
+"on":
   push:
     branches: [main]
   pull_request:
