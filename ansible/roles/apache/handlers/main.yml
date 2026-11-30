@@ -1,4 +1,8 @@
 ---
+- name: Reload systemd for Apache
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
 - name: Reload httpd
   ansible.builtin.systemd_service:
     name: httpd

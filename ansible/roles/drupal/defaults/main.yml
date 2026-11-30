@@ -3,7 +3,7 @@
 # Check https://www.drupal.org/project/drupal for the current supported release.
 # 11.4.14 (was 11.4.13): security release; kept equal to DRUPAL_VERSION in docker/.env.example.
 drupal_version: "11.4.14"
-drush_version: "^13"
+drupal_drush_version: "^13"
 drupal_install_profile: standard
 drupal_site_name: "Drupal HA Demo"
 drupal_admin_user: drupal_admin

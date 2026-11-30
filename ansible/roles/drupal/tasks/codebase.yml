@@ -32,7 +32,7 @@
         argv:
           - /usr/local/bin/composer
           - require
-          - "drush/drush:{{ drush_version }}"
+          - "drush/drush:{{ drupal_drush_version }}"
           - --no-install
           - --no-interaction
           - "--working-dir={{ drupal_bootstrap_dir }}"

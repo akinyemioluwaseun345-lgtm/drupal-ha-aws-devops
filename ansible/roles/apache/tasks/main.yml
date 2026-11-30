@@ -50,18 +50,16 @@
     owner: root
     group: root
     mode: "0644"
-  register: apache_restart_dropin
-
-- name: Reload systemd after changing the drop-in
-  ansible.builtin.systemd_service:
-    daemon_reload: true
-  when: apache_restart_dropin is changed
+  notify: Reload systemd for Apache
 
 - name: Validate the Apache configuration before (re)starting
   ansible.builtin.command: httpd -t
   register: apache_config_test
   changed_when: false
   check_mode: false
+
+- name: Flush handlers before starting Apache
+  ansible.builtin.meta: flush_handlers
 
 - name: Ensure Apache is enabled and running
   ansible.builtin.systemd_service:

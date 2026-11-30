@@ -80,12 +80,10 @@
     owner: root
     group: root
     mode: "0644"
-  register: php_restart_dropin
+  notify: Reload systemd for PHP-FPM
 
-- name: Reload systemd after changing the drop-in
-  ansible.builtin.systemd_service:
-    daemon_reload: true
-  when: php_restart_dropin is changed
+- name: Flush handlers before starting PHP-FPM
+  ansible.builtin.meta: flush_handlers
 
 - name: Ensure PHP-FPM is enabled and running
   ansible.builtin.systemd_service:
